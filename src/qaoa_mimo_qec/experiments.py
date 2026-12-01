@@ -28,7 +28,7 @@ def run_mimo_qec_benchmark(
     H:
         Channel matrix (Nr x Nt).
     use_bpsk_pm1:
-        If True, maps bits {0,1} -> symbols {-1,+1} for transmission and inverse-maps at detection.
+        If True, transmits symbols {-1,+1} and solves the BPSK detection objective over bits.
         If False, keeps {0,1} symbols to match your original prototype.
 
     Returns
@@ -44,8 +44,10 @@ def run_mimo_qec_benchmark(
     rng = np.random.default_rng(seed)
     solver = make_qaoa_mimo_solver(maxiter=maxiter, reps=reps, seed=seed)
 
-    # Precompute sigma = H^T H (constant if H fixed)
-    sigma = H.T @ H
+    # For BPSK, y - H @ (2*b - 1) = (y + H @ 1) - (2*H) @ b.
+    detector_channel = 2.0 * H if use_bpsk_pm1 else H
+    bpsk_offset = H.sum(axis=1) if use_bpsk_pm1 else None
+    sigma = detector_channel.T @ detector_channel
 
     results: List[Dict[str, Any]] = []
 
@@ -82,8 +84,8 @@ def run_mimo_qec_benchmark(
 
                 y = mimo_channel(H, x_sym, noise_std=noise_std, rng=rng)
 
-                # mu = -2 y^T H  (matches your prototype)
-                mu = -2.0 * (y.T @ H)
+                detector_observation = y if bpsk_offset is None else y + bpsk_offset
+                mu = -2.0 * (detector_observation.T @ detector_channel)
 
                 qp = create_mimo_qubo(mu=mu, sigma=sigma)
 
