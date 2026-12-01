@@ -20,8 +20,8 @@ def create_mimo_qubo(mu: np.ndarray, sigma: np.ndarray):
     mdl = Model()
     x = [mdl.binary_var(f"x{i}") for i in range(n)]
 
-    objective = mdl.sum(mu[i] * x[i] for i in range(n))
-    objective += mdl.sum(sigma[i, j] * x[i] * x[j] for i in range(n) for j in range(n))
+    linear = mdl.sum(mu[i] * x[i] for i in range(n))
+    quadratic = mdl.sum(sigma[i, j] * x[i] * x[j] for i in range(n) for j in range(n))
 
-    mdl.minimize(objective)
+    mdl.minimize(linear + quadratic)
     return from_docplex_mp(mdl)
